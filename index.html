@@ -1,0 +1,2449 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exelcior Editor Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #09090b;
+            --bg-secondary: #0f0f12;
+            --bg-tertiary: #16161a;
+            --fg: #fafafa;
+            --muted: #71717a;
+            --accent: #10b981;
+            --accent-light: #34d399;
+            --accent-dark: #059669;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --card: #1a1a1f;
+            --border: #27272a;
+            --border-focus: #3f3f46;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            overflow: hidden;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--muted);
+        }
+
+        /* Editor Panel */
+        .editor-panel {
+            width: 380px;
+            height: 100vh;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 100;
+            transition: transform 0.3s ease;
+        }
+
+        .editor-panel.collapsed {
+            transform: translateX(-100%);
+        }
+
+        .panel-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-tertiary);
+        }
+
+        .panel-logo {
+            font-weight: 700;
+            font-size: 1.125rem;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-secondary);
+        }
+
+        .panel-tab {
+            flex: 1;
+            padding: 0.75rem;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .panel-tab:hover {
+            color: var(--fg);
+            background: var(--bg-tertiary);
+        }
+
+        .panel-tab.active {
+            color: var(--accent);
+            background: var(--bg-tertiary);
+        }
+
+        .panel-tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--accent);
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--muted);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.625rem 0.875rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--fg);
+            font-size: 0.875rem;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+        }
+
+        .form-input::placeholder {
+            color: var(--muted);
+        }
+
+        textarea.form-input {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 0.625rem 0.875rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--fg);
+            font-size: 0.875rem;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+        }
+
+        .form-select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Color Picker */
+        .color-input-wrapper {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .color-picker {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: transparent;
+            padding: 0;
+        }
+
+        .color-picker::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        .color-picker::-webkit-color-swatch {
+            border: 2px solid var(--border);
+            border-radius: 6px;
+        }
+
+        /* Section Item */
+        .section-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        .section-item:hover {
+            border-color: var(--border-focus);
+        }
+
+        .section-item.active {
+            border-color: var(--accent);
+        }
+
+        .section-header {
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .section-title {
+            font-weight: 500;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section-badge {
+            font-size: 0.625rem;
+            padding: 0.125rem 0.5rem;
+            background: var(--accent);
+            color: var(--bg);
+            border-radius: 4px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .section-actions {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .section-btn {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .section-btn:hover {
+            background: var(--bg);
+            color: var(--fg);
+        }
+
+        .section-btn.danger:hover {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+
+        .section-content {
+            padding: 1rem;
+            border-top: 1px solid var(--border);
+            display: none;
+        }
+
+        .section-item.expanded .section-content {
+            display: block;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 0.625rem 1rem;
+            border-radius: 6px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-family: inherit;
+            border: none;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-light);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--fg);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg);
+            border-color: var(--border-focus);
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .btn-danger:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        /* Preview Frame */
+        .preview-container {
+            margin-left: 380px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg);
+            transition: margin-left 0.3s ease;
+        }
+
+        .preview-container.expanded {
+            margin-left: 0;
+        }
+
+        .preview-toolbar {
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .preview-tabs {
+            display: flex;
+            gap: 0.25rem;
+            background: var(--bg-tertiary);
+            padding: 0.25rem;
+            border-radius: 6px;
+        }
+
+        .preview-tab {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-size: 0.75rem;
+            font-weight: 500;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .preview-tab.active {
+            background: var(--bg);
+            color: var(--fg);
+        }
+
+        .preview-frame {
+            flex: 1;
+            background: white;
+            border: none;
+            width: 100%;
+        }
+
+        /* Toggle Button */
+        .panel-toggle {
+            position: fixed;
+            left: 380px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 48px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-left: none;
+            border-radius: 0 6px 6px 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            z-index: 101;
+            transition: all 0.3s ease;
+        }
+
+        .panel-toggle:hover {
+            color: var(--fg);
+            background: var(--bg-tertiary);
+        }
+
+        .panel-toggle.collapsed {
+            left: 0;
+        }
+
+        /* Add Section Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.open {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow: hidden;
+            transform: scale(0.95);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.open .modal {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .modal-close:hover {
+            background: var(--bg-tertiary);
+            color: var(--fg);
+        }
+
+        .modal-body {
+            padding: 1.25rem;
+            overflow-y: auto;
+            max-height: calc(80vh - 60px);
+        }
+
+        /* Section Templates */
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .template-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: left;
+        }
+
+        .template-item:hover {
+            border-color: var(--accent);
+            background: var(--bg);
+        }
+
+        .template-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.75rem;
+            color: var(--bg);
+        }
+
+        .template-name {
+            font-weight: 600;
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .template-desc {
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        /* Device Preview */
+        .device-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .device-btn {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .device-btn:hover {
+            border-color: var(--border-focus);
+            color: var(--fg);
+        }
+
+        .device-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        /* Download Dropdown */
+        .download-wrapper {
+            position: relative;
+        }
+
+        .download-menu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 0.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.5rem;
+            min-width: 180px;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-10px);
+            transition: all 0.2s ease;
+            z-index: 50;
+        }
+
+        .download-menu.open {
+            opacity: 1;
+            pointer-events: all;
+            transform: translateY(0);
+        }
+
+        .download-option {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.625rem 0.75rem;
+            background: transparent;
+            border: none;
+            color: var(--fg);
+            font-size: 0.8125rem;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .download-option:hover {
+            background: var(--bg-tertiary);
+        }
+
+        /* Notification Toast */
+        .toast {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            z-index: 300;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-color: var(--accent);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .editor-panel {
+                width: 100%;
+                height: 50vh;
+                top: auto;
+                bottom: 0;
+                border-right: none;
+                border-top: 1px solid var(--border);
+                transform: translateY(0);
+            }
+
+            .editor-panel.collapsed {
+                transform: translateY(100%);
+            }
+
+            .preview-container {
+                margin-left: 0;
+                height: 50vh;
+            }
+
+            .panel-toggle {
+                left: 50%;
+                top: auto;
+                bottom: 50vh;
+                transform: translateX(-50%) rotate(90deg);
+                border-radius: 6px 6px 0 0;
+                border: 1px solid var(--border);
+                border-bottom: none;
+            }
+
+            .panel-toggle.collapsed {
+                bottom: 0;
+            }
+        }
+
+        /* Drag Handle */
+        .drag-handle {
+            cursor: grab;
+            color: var(--muted);
+        }
+
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 2rem;
+            color: var(--muted);
+        }
+
+        .empty-state-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+        }
+
+        /* Loading */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1rem;
+            color: var(--muted);
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Editor Panel -->
+    <aside class="editor-panel" id="editorPanel">
+        <div class="panel-header">
+            <span class="panel-logo">Exelcior Editor</span>
+            <div class="flex items-center gap-2">
+                <button class="btn btn-secondary" style="padding: 0.375rem 0.625rem; font-size: 0.75rem;" onclick="undoChanges()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                    </svg>
+                    Undo
+                </button>
+                <button class="btn btn-secondary" style="padding: 0.375rem 0.625rem; font-size: 0.75rem;" onclick="redoChanges()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/>
+                    </svg>
+                    Redo
+                </button>
+            </div>
+        </div>
+
+        <div class="panel-tabs">
+            <button class="panel-tab active" data-tab="sections">Sections</button>
+            <button class="panel-tab" data-tab="global">Global</button>
+            <button class="panel-tab" data-tab="settings">Settings</button>
+        </div>
+
+        <div class="panel-content">
+            <!-- Sections Tab -->
+            <div id="sectionsTab">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="form-label" style="margin: 0;">Page Sections</span>
+                    <button class="btn btn-primary" style="padding: 0.375rem 0.625rem; font-size: 0.75rem;" onclick="openAddModal()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        Add Section
+                    </button>
+                </div>
+                <div id="sectionsList"></div>
+            </div>
+
+            <!-- Global Tab -->
+            <div id="globalTab" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label">Website Title</label>
+                    <input type="text" class="form-input" id="globalTitle" value="Exelcior - Premium Web Development" onchange="updateGlobal()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Primary Color</label>
+                    <div class="color-input-wrapper">
+                        <input type="color" class="color-picker" id="globalPrimaryColor" value="#f59e0b" onchange="updateGlobal()">
+                        <input type="text" class="form-input mono" style="flex: 1;" id="globalPrimaryColorText" value="#f59e0b" onchange="syncColorPicker('globalPrimaryColor', this.value)">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Background Color</label>
+                    <div class="color-input-wrapper">
+                        <input type="color" class="color-picker" id="globalBgColor" value="#0a0a0b" onchange="updateGlobal()">
+                        <input type="text" class="form-input mono" style="flex: 1;" id="globalBgColorText" value="#0a0a0b" onchange="syncColorPicker('globalBgColor', this.value)">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Font Family</label>
+                    <select class="form-select" id="globalFont" onchange="updateGlobal()">
+                        <option value="Space Grotesk">Space Grotesk</option>
+                        <option value="Inter">Inter</option>
+                        <option value="Poppins">Poppins</option>
+                        <option value="Montserrat">Montserrat</option>
+                        <option value="Playfair Display">Playfair Display</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">WhatsApp Number</label>
+                    <input type="text" class="form-input" id="globalWhatsApp" value="6281234567890" placeholder="628xxxxxxxxxx" onchange="updateGlobal()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-input" id="globalEmail" value="hello@exelcior.id" onchange="updateGlobal()">
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div id="settingsTab" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label">Default Meta Description</label>
+                    <textarea class="form-input" id="metaDescription" placeholder="Describe your website..." onchange="updateGlobal()">Premium web development services starting from Rp45.000. Create beautiful, high-performance websites with Exelcior.</textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Favicon URL</label>
+                    <input type="text" class="form-input" id="faviconUrl" placeholder="https://..." onchange="updateGlobal()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Custom CSS</label>
+                    <textarea class="form-input mono" id="customCss" style="min-height: 120px; font-size: 0.75rem;" placeholder="/* Add custom CSS here */" onchange="updateGlobal()"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Custom JavaScript</label>
+                    <textarea class="form-input mono" id="customJs" style="min-height: 120px; font-size: 0.75rem;" placeholder="// Add custom JS here" onchange="updateGlobal()"></textarea>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Panel Toggle -->
+    <button class="panel-toggle" id="panelToggle" onclick="togglePanel()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="toggleIcon">
+            <path d="M15 18l-6-6 6-6"/>
+        </svg>
+    </button>
+
+    <!-- Preview Container -->
+    <main class="preview-container" id="previewContainer">
+        <div class="preview-toolbar">
+            <div class="device-buttons">
+                <button class="device-btn active" data-device="desktop" onclick="setDevice('desktop')" title="Desktop">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+                    </svg>
+                </button>
+                <button class="device-btn" data-device="tablet" onclick="setDevice('tablet')" title="Tablet">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
+                    </svg>
+                </button>
+                <button class="device-btn" data-device="mobile" onclick="setDevice('mobile')" title="Mobile">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="flex items-center gap-2">
+                <button class="btn btn-secondary" onclick="previewFullscreen()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                    </svg>
+                    Fullscreen
+                </button>
+                <div class="download-wrapper">
+                    <button class="btn btn-primary" onclick="toggleDownloadMenu()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        Download
+                    </button>
+                    <div class="download-menu" id="downloadMenu">
+                        <button class="download-option" onclick="downloadHTML()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                            Download HTML File
+                        </button>
+                        <button class="download-option" onclick="copyHTML()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                            </svg>
+                            Copy to Clipboard
+                        </button>
+                        <button class="download-option" onclick="downloadProject()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            Download Project
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <iframe id="previewFrame" class="preview-frame"></iframe>
+    </main>
+
+    <!-- Add Section Modal -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add New Section</h3>
+                <button class="modal-close" onclick="closeAddModal()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="template-grid" id="templateGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="toastIcon">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        <span id="toastMessage">Changes saved successfully!</span>
+    </div>
+
+    <script>
+        // ============================================
+        // DATA INITIALIZATION
+        // ============================================
+        
+        // Section Templates
+        const sectionTemplates = {
+            hero: {
+                name: 'Hero Section',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>',
+                description: 'Main banner with headline and CTA',
+                defaultData: {
+                    badge: 'Premium Web Development',
+                    title: 'Wujudkan Website Impianmu',
+                    titleHighlight: 'Impianmu',
+                    description: 'Kami menciptakan website dengan desain premium dan performa tinggi untuk membantu bisnis Anda berkembang.',
+                    primaryBtn: 'Mulai Sekarang',
+                    secondaryBtn: 'Lihat Portofolio',
+                    stats: [
+                        { value: '150+', label: 'Proyek Selesai' },
+                        { value: '98%', label: 'Klien Puas' },
+                        { value: '24/7', label: 'Support' }
+                    ]
+                }
+            },
+            features: {
+                name: 'Features Section',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+                description: 'Showcase features or services',
+                defaultData: {
+                    title: 'Layanan Kami',
+                    subtitle: 'Solusi lengkap untuk kebutuhan website Anda',
+                    features: [
+                        { title: 'Landing Page', description: 'Halaman tunggal yang elegan untuk produk atau bisnis Anda.' },
+                        { title: 'Company Profile', description: 'Website profesional untuk bisnis dengan fitur lengkap.' },
+                        { title: 'E-Commerce', description: 'Toko online dengan sistem pembayaran terintegrasi.' }
+                    ]
+                }
+            },
+            pricing: {
+                name: 'Pricing Section',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+                description: 'Display pricing plans',
+                defaultData: {
+                    title: 'Harga',
+                    subtitle: 'Investasi terbaik untuk website Anda',
+                    plans: [
+                        { name: 'Basic', price: 'Rp45K', priceRange: '- Rp75K', description: 'Cocok untuk landing page sederhana', features: ['1 Halaman', 'Responsive', 'Animasi Dasar'], featured: false },
+                        { name: 'Standard', price: 'Rp75K', priceRange: '- Rp150K', description: 'Ideal untuk bisnis kecil', features: ['3-5 Halaman', 'SEO Ready', 'Contact Form'], featured: true },
+                        { name: 'Premium', price: 'Rp150K', priceRange: '- Rp200K+', description: 'Proyek kompleks', features: ['Unlimited Halaman', 'Custom Feature', 'Support 30 Hari'], featured: false }
+                    ]
+                }
+            },
+            testimonials: {
+                name: 'Testimonials',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+                description: 'Customer reviews and feedback',
+                defaultData: {
+                    title: 'Apa Kata Klien',
+                    testimonials: [
+                        { name: 'Ahmad Rizki', role: 'CEO, StartupXYZ', content: 'Hasil kerjanya sangat memuaskan! Website jadi lebih profesional.', avatar: 'AR' },
+                        { name: 'Siti Rahayu', role: 'Owner, Boutique ID', content: 'Pengerjaan cepat dan sesuai ekspektasi. Recommended!', avatar: 'SR' }
+                    ]
+                }
+            },
+            cta: {
+                name: 'CTA Section',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+                description: 'Call-to-action banner',
+                defaultData: {
+                    title: 'Siap Memulai Proyek?',
+                    description: 'Konsultasi gratis untuk membahas kebutuhan website Anda.',
+                    buttonText: 'Hubungi Kami'
+                }
+            },
+            about: {
+                name: 'About Section',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+                description: 'About company/team',
+                defaultData: {
+                    title: 'Tentang Kami',
+                    description: 'Exelcior adalah tim profesional yang berdedikasi menciptakan website berkualitas tinggi dengan harga terjangkau.',
+                    points: ['Berpengalaman sejak 2020', 'Tim profesional dan kreatif', 'Support 24/7']
+                }
+            },
+            faq: {
+                name: 'FAQ Section',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+                description: 'Frequently asked questions',
+                defaultData: {
+                    title: 'FAQ',
+                    questions: [
+                        { q: 'Bagaimana sistem pembayarannya?', a: 'DP 50% di awal, sisanya setelah proyek selesai.' },
+                        { q: 'Berapa lama waktu pengerjaan?', a: 'Tergantung kompleksitas, 1-7 hari kerja.' },
+                        { q: 'Apakah bisa revisi?', a: 'Ya, setiap paket sudah termasuk revisi.' }
+                    ]
+                }
+            },
+            portfolio: {
+                name: 'Portfolio',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+                description: 'Showcase your work',
+                defaultData: {
+                    title: 'Portofolio',
+                    projects: [
+                        { title: 'E-Commerce Fashion', category: 'Online Store', color: 'from-emerald-500 to-cyan-500' },
+                        { title: 'Fintech Dashboard', category: 'Web App', color: 'from-amber-500 to-red-500' },
+                        { title: 'Restaurant Website', category: 'Landing Page', color: 'from-orange-500 to-yellow-500' },
+                        { title: 'Creative Agency', category: 'Company Profile', color: 'from-violet-500 to-pink-500' }
+                    ]
+                }
+            },
+            contact: {
+                name: 'Contact Form',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
+                description: 'Contact form section',
+                defaultData: {
+                    title: 'Hubungi Kami',
+                    description: 'Punya pertanyaan? Isi form di bawah dan kami akan segera menghubungi Anda.',
+                    email: 'hello@exelcior.id',
+                    phone: '+62 812 3456 7890'
+                }
+            },
+            footer: {
+                name: 'Footer',
+                icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+                description: 'Website footer',
+                defaultData: {
+                    brand: 'Exelcior',
+                    description: 'Menciptakan website dengan desain premium dan performa tinggi.',
+                    copyright: '2024 Exelcior. All rights reserved.',
+                    links: ['Layanan', 'Harga', 'Portofolio', 'FAQ']
+                }
+            }
+        };
+
+        // Global Settings
+        let globalSettings = {
+            title: 'Exelcior - Premium Web Development',
+            primaryColor: '#f59e0b',
+            bgColor: '#0a0a0b',
+            font: 'Space Grotesk',
+            whatsapp: '6281234567890',
+            email: 'hello@exelcior.id',
+            metaDescription: 'Premium web development services starting from Rp45.000.',
+            favicon: '',
+            customCss: '',
+            customJs: ''
+        };
+
+        // Page Sections
+        let sections = [
+            { id: 'hero-' + Date.now(), type: 'hero', data: { ...sectionTemplates.hero.defaultData } },
+            { id: 'features-' + (Date.now() + 1), type: 'features', data: { ...sectionTemplates.features.defaultData } },
+            { id: 'pricing-' + (Date.now() + 2), type: 'pricing', data: { ...sectionTemplates.pricing.defaultData } },
+            { id: 'cta-' + (Date.now() + 3), type: 'cta', data: { ...sectionTemplates.cta.defaultData } }
+        ];
+
+        // History for undo/redo
+        let history = [];
+        let historyIndex = -1;
+        const maxHistory = 50;
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        
+        function init() {
+            renderSectionsList();
+            renderTemplateGrid();
+            updatePreview();
+            saveToHistory();
+        }
+
+        // ============================================
+        // HISTORY (UNDO/REDO)
+        // ============================================
+        
+        function saveToHistory() {
+            const state = {
+                sections: JSON.parse(JSON.stringify(sections)),
+                globalSettings: JSON.parse(JSON.stringify(globalSettings))
+            };
+            
+            // Remove future states if we're not at the end
+            if (historyIndex < history.length - 1) {
+                history = history.slice(0, historyIndex + 1);
+            }
+            
+            history.push(state);
+            
+            // Limit history size
+            if (history.length > maxHistory) {
+                history.shift();
+            } else {
+                historyIndex++;
+            }
+        }
+
+        function undoChanges() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                restoreState(history[historyIndex]);
+                showToast('Undo successful', 'success');
+            }
+        }
+
+        function redoChanges() {
+            if (historyIndex < history.length - 1) {
+                historyIndex++;
+                restoreState(history[historyIndex]);
+                showToast('Redo successful', 'success');
+            }
+        }
+
+        function restoreState(state) {
+            sections = JSON.parse(JSON.stringify(state.sections));
+            globalSettings = JSON.parse(JSON.stringify(state.globalSettings));
+            renderSectionsList();
+            updateGlobalInputs();
+            updatePreview();
+        }
+
+        // ============================================
+        // SECTION RENDERING
+        // ============================================
+        
+        function renderSectionsList() {
+            const container = document.getElementById('sectionsList');
+            
+            if (sections.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            </svg>
+                        </div>
+                        <p>No sections yet</p>
+                        <button class="btn btn-primary btn-block mt-3" onclick="openAddModal()">Add First Section</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = sections.map((section, index) => {
+                const template = sectionTemplates[section.type];
+                return `
+                    <div class="section-item" data-id="${section.id}">
+                        <div class="section-header" onclick="toggleSection('${section.id}')">
+                            <span class="section-title">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="drag-handle">
+                                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                                    <circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>
+                                </svg>
+                                ${template.name}
+                            </span>
+                            <div class="section-actions">
+                                <button class="section-btn" onclick="event.stopPropagation(); moveSection('${section.id}', -1)" ${index === 0 ? 'disabled style="opacity:0.3"' : ''} title="Move Up">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="18 15 12 9 6 15"/>
+                                    </svg>
+                                </button>
+                                <button class="section-btn" onclick="event.stopPropagation(); moveSection('${section.id}', 1)" ${index === sections.length - 1 ? 'disabled style="opacity:0.3"' : ''} title="Move Down">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="6 9 12 15 18 9"/>
+                                    </svg>
+                                </button>
+                                <button class="section-btn" onclick="event.stopPropagation(); duplicateSection('${section.id}')" title="Duplicate">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                    </svg>
+                                </button>
+                                <button class="section-btn danger" onclick="event.stopPropagation(); deleteSection('${section.id}')" title="Delete">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            ${renderSectionEditor(section)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSectionEditor(section) {
+            const type = section.type;
+            const data = section.data;
+            let fields = '';
+
+            switch (type) {
+                case 'hero':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Badge Text</label>
+                            <input type="text" class="form-input" value="${data.badge || ''}" onchange="updateSectionField('${section.id}', 'badge', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Highlight Word</label>
+                            <input type="text" class="form-input" value="${data.titleHighlight || ''}" onchange="updateSectionField('${section.id}', 'titleHighlight', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-input" onchange="updateSectionField('${section.id}', 'description', this.value)">${data.description || ''}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Primary Button</label>
+                            <input type="text" class="form-input" value="${data.primaryBtn || ''}" onchange="updateSectionField('${section.id}', 'primaryBtn', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Secondary Button</label>
+                            <input type="text" class="form-input" value="${data.secondaryBtn || ''}" onchange="updateSectionField('${section.id}', 'secondaryBtn', this.value)">
+                        </div>
+                        ${renderStatsEditor(section)}
+                    `;
+                    break;
+
+                case 'features':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Section Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Subtitle</label>
+                            <input type="text" class="form-input" value="${data.subtitle || ''}" onchange="updateSectionField('${section.id}', 'subtitle', this.value)">
+                        </div>
+                        ${renderFeaturesEditor(section)}
+                    `;
+                    break;
+
+                case 'pricing':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Section Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Subtitle</label>
+                            <input type="text" class="form-input" value="${data.subtitle || ''}" onchange="updateSectionField('${section.id}', 'subtitle', this.value)">
+                        </div>
+                        ${renderPricingEditor(section)}
+                    `;
+                    break;
+
+                case 'testimonials':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Section Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        ${renderTestimonialsEditor(section)}
+                    `;
+                    break;
+
+                case 'cta':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-input" onchange="updateSectionField('${section.id}', 'description', this.value)">${data.description || ''}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Button Text</label>
+                            <input type="text" class="form-input" value="${data.buttonText || ''}" onchange="updateSectionField('${section.id}', 'buttonText', this.value)">
+                        </div>
+                    `;
+                    break;
+
+                case 'about':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-input" onchange="updateSectionField('${section.id}', 'description', this.value)">${data.description || ''}</textarea>
+                        </div>
+                        ${renderPointsEditor(section)}
+                    `;
+                    break;
+
+                case 'faq':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Section Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        ${renderFAQEditor(section)}
+                    `;
+                    break;
+
+                case 'portfolio':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Section Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        ${renderPortfolioEditor(section)}
+                    `;
+                    break;
+
+                case 'contact':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Title</label>
+                            <input type="text" class="form-input" value="${data.title || ''}" onchange="updateSectionField('${section.id}', 'title', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-input" onchange="updateSectionField('${section.id}', 'description', this.value)">${data.description || ''}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-input" value="${data.email || ''}" onchange="updateSectionField('${section.id}', 'email', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Phone</label>
+                            <input type="text" class="form-input" value="${data.phone || ''}" onchange="updateSectionField('${section.id}', 'phone', this.value)">
+                        </div>
+                    `;
+                    break;
+
+                case 'footer':
+                    fields = `
+                        <div class="form-group">
+                            <label class="form-label">Brand Name</label>
+                            <input type="text" class="form-input" value="${data.brand || ''}" onchange="updateSectionField('${section.id}', 'brand', this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-input" onchange="updateSectionField('${section.id}', 'description', this.value)">${data.description || ''}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Copyright</label>
+                            <input type="text" class="form-input" value="${data.copyright || ''}" onchange="updateSectionField('${section.id}', 'copyright', this.value)">
+                        </div>
+                    `;
+                    break;
+            }
+
+            return fields;
+        }
+
+        // Sub-editors for complex fields
+        function renderStatsEditor(section) {
+            const stats = section.data.stats || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Stats <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.625rem; margin-left: 0.5rem;" onclick="addStat('${section.id}')">+ Add</button></label>
+                    ${stats.map((stat, i) => `
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" class="form-input" style="flex: 1;" value="${stat.value}" placeholder="Value" onchange="updateStat('${section.id}', ${i}, 'value', this.value)">
+                            <input type="text" class="form-input" style="flex: 1;" value="${stat.label}" placeholder="Label" onchange="updateStat('${section.id}', ${i}, 'label', this.value)">
+                            <button class="section-btn danger" onclick="removeStat('${section.id}', ${i})">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderFeaturesEditor(section) {
+            const features = section.data.features || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Features <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.625rem; margin-left: 0.5rem;" onclick="addFeature('${section.id}')">+ Add</button></label>
+                    ${features.map((f, i) => `
+                        <div class="p-3 bg-[#16161a] rounded-lg mb-2">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-xs text-[#71717a]">Feature ${i + 1}</span>
+                                <button class="section-btn danger" onclick="removeFeature('${section.id}', ${i})">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                            </div>
+                            <input type="text" class="form-input mb-2" value="${f.title}" placeholder="Title" onchange="updateFeature('${section.id}', ${i}, 'title', this.value)">
+                            <textarea class="form-input" style="min-height: 60px;" placeholder="Description" onchange="updateFeature('${section.id}', ${i}, 'description', this.value)">${f.description}</textarea>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderPricingEditor(section) {
+            const plans = section.data.plans || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Pricing Plans</label>
+                    ${plans.map((plan, i) => `
+                        <div class="p-3 bg-[#16161a] rounded-lg mb-2">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-xs text-[#71717a]">${plan.name}</span>
+                                <div class="flex gap-1">
+                                    <button class="section-btn ${plan.featured ? 'text-emerald-500' : ''}" onclick="toggleFeaturedPlan('${section.id}', ${i})" title="Set as Featured">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="${plan.featured ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                    </button>
+                                    <button class="section-btn danger" onclick="removePlan('${section.id}', ${i})">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" class="form-input" style="flex: 1;" value="${plan.name}" placeholder="Name" onchange="updatePlan('${section.id}', ${i}, 'name', this.value)">
+                                <input type="text" class="form-input" style="width: 80px;" value="${plan.price}" placeholder="Price" onchange="updatePlan('${section.id}', ${i}, 'price', this.value)">
+                            </div>
+                            <textarea class="form-input" style="min-height: 60px;" placeholder="Features (one per line)" onchange="updatePlanFeatures('${section.id}', ${i}, this.value)">${(plan.features || []).join('\n')}</textarea>
+                        </div>
+                    `).join('')}
+                    <button class="btn btn-secondary btn-block" onclick="addPlan('${section.id}')">+ Add Plan</button>
+                </div>
+            `;
+        }
+
+        function renderTestimonialsEditor(section) {
+            const testimonials = section.data.testimonials || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Testimonials <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.625rem; margin-left: 0.5rem;" onclick="addTestimonial('${section.id}')">+ Add</button></label>
+                    ${testimonials.map((t, i) => `
+                        <div class="p-3 bg-[#16161a] rounded-lg mb-2">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-xs text-[#71717a]">Testimonial ${i + 1}</span>
+                                <button class="section-btn danger" onclick="removeTestimonial('${section.id}', ${i})">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                            </div>
+                            <input type="text" class="form-input mb-2" value="${t.name}" placeholder="Name" onchange="updateTestimonial('${section.id}', ${i}, 'name', this.value)">
+                            <input type="text" class="form-input mb-2" value="${t.role}" placeholder="Role/Company" onchange="updateTestimonial('${section.id}', ${i}, 'role', this.value)">
+                            <textarea class="form-input" style="min-height: 60px;" placeholder="Content" onchange="updateTestimonial('${section.id}', ${i}, 'content', this.value)">${t.content}</textarea>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderFAQEditor(section) {
+            const questions = section.data.questions || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Questions <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.625rem; margin-left: 0.5rem;" onclick="addFAQ('${section.id}')">+ Add</button></label>
+                    ${questions.map((q, i) => `
+                        <div class="p-3 bg-[#16161a] rounded-lg mb-2">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-xs text-[#71717a]">Question ${i + 1}</span>
+                                <button class="section-btn danger" onclick="removeFAQ('${section.id}', ${i})">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                            </div>
+                            <input type="text" class="form-input mb-2" value="${q.q}" placeholder="Question" onchange="updateFAQ('${section.id}', ${i}, 'q', this.value)">
+                            <textarea class="form-input" style="min-height: 60px;" placeholder="Answer" onchange="updateFAQ('${section.id}', ${i}, 'a', this.value)">${q.a}</textarea>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderPortfolioEditor(section) {
+            const projects = section.data.projects || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Projects <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.625rem; margin-left: 0.5rem;" onclick="addProject('${section.id}')">+ Add</button></label>
+                    ${projects.map((p, i) => `
+                        <div class="p-3 bg-[#16161a] rounded-lg mb-2">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-xs text-[#71717a]">Project ${i + 1}</span>
+                                <button class="section-btn danger" onclick="removeProject('${section.id}', ${i})">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                            </div>
+                            <input type="text" class="form-input mb-2" value="${p.title}" placeholder="Title" onchange="updateProject('${section.id}', ${i}, 'title', this.value)">
+                            <input type="text" class="form-input mb-2" value="${p.category}" placeholder="Category" onchange="updateProject('${section.id}', ${i}, 'category', this.value)">
+                            <select class="form-select" onchange="updateProject('${section.id}', ${i}, 'color', this.value)">
+                                <option value="from-emerald-500 to-cyan-500" ${p.color === 'from-emerald-500 to-cyan-500' ? 'selected' : ''}>Emerald - Cyan</option>
+                                <option value="from-amber-500 to-red-500" ${p.color === 'from-amber-500 to-red-500' ? 'selected' : ''}>Amber - Red</option>
+                                <option value="from-violet-500 to-pink-500" ${p.color === 'from-violet-500 to-pink-500' ? 'selected' : ''}>Violet - Pink</option>
+                                <option value="from-orange-500 to-yellow-500" ${p.color === 'from-orange-500 to-yellow-500' ? 'selected' : ''}>Orange - Yellow</option>
+                                <option value="from-blue-500 to-indigo-500" ${p.color === 'from-blue-500 to-indigo-500' ? 'selected' : ''}>Blue - Indigo</option>
+                            </select>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderPointsEditor(section) {
+            const points = section.data.points || [];
+            return `
+                <div class="form-group">
+                    <label class="form-label">Key Points <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.625rem; margin-left: 0.5rem;" onclick="addPoint('${section.id}')">+ Add</button></label>
+                    ${points.map((p, i) => `
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" class="form-input" value="${p}" onchange="updatePoint('${section.id}', ${i}, this.value)">
+                            <button class="section-btn danger" onclick="removePoint('${section.id}', ${i})">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // ============================================
+        // SECTION OPERATIONS
+        // ============================================
+        
+        function toggleSection(id) {
+            const item = document.querySelector(`.section-item[data-id="${id}"]`);
+            if (item) {
+                item.classList.toggle('expanded');
+            }
+        }
+
+        function updateSectionField(sectionId, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data[field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function moveSection(id, direction) {
+            const index = sections.findIndex(s => s.id === id);
+            const newIndex = index + direction;
+            if (newIndex >= 0 && newIndex < sections.length) {
+                const temp = sections[index];
+                sections[index] = sections[newIndex];
+                sections[newIndex] = temp;
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function duplicateSection(id) {
+            const index = sections.findIndex(s => s.id === id);
+            if (index !== -1) {
+                const original = sections[index];
+                const copy = JSON.parse(JSON.stringify(original));
+                copy.id = original.type + '-' + Date.now();
+                sections.splice(index + 1, 0, copy);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+                showToast('Section duplicated', 'success');
+            }
+        }
+
+        function deleteSection(id) {
+            if (confirm('Are you sure you want to delete this section?')) {
+                sections = sections.filter(s => s.id !== id);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+                showToast('Section deleted', 'success');
+            }
+        }
+
+        function addSection(type) {
+            const template = sectionTemplates[type];
+            if (template) {
+                const newSection = {
+                    id: type + '-' + Date.now(),
+                    type: type,
+                    data: JSON.parse(JSON.stringify(template.defaultData))
+                };
+                sections.push(newSection);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+                closeAddModal();
+                showToast('Section added', 'success');
+            }
+        }
+
+        // ============================================
+        // SUB-FIELD OPERATIONS
+        // ============================================
+        
+        function addStat(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.stats) section.data.stats = [];
+                section.data.stats.push({ value: '100+', label: 'New Stat' });
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updateStat(sectionId, index, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.stats[index]) {
+                section.data.stats[index][field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removeStat(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.stats.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function addFeature(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.features) section.data.features = [];
+                section.data.features.push({ title: 'New Feature', description: 'Description here' });
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updateFeature(sectionId, index, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.features[index]) {
+                section.data.features[index][field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removeFeature(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.features.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function addPlan(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.plans) section.data.plans = [];
+                section.data.plans.push({ name: 'New Plan', price: 'RpXX', priceRange: '', description: '', features: ['Feature 1', 'Feature 2'], featured: false });
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updatePlan(sectionId, index, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.plans[index]) {
+                section.data.plans[index][field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updatePlanFeatures(sectionId, index, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.plans[index]) {
+                section.data.plans[index].features = value.split('\n').filter(f => f.trim());
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function toggleFeaturedPlan(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.plans.forEach((p, i) => p.featured = i === index);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removePlan(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.plans.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function addTestimonial(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.testimonials) section.data.testimonials = [];
+                section.data.testimonials.push({ name: 'Name', role: 'Role', content: 'Testimonial content', avatar: 'NA' });
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updateTestimonial(sectionId, index, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.testimonials[index]) {
+                section.data.testimonials[index][field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removeTestimonial(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.testimonials.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function addFAQ(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.questions) section.data.questions = [];
+                section.data.questions.push({ q: 'Question?', a: 'Answer.' });
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updateFAQ(sectionId, index, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.questions[index]) {
+                section.data.questions[index][field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removeFAQ(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.questions.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function addProject(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.projects) section.data.projects = [];
+                section.data.projects.push({ title: 'Project Name', category: 'Category', color: 'from-emerald-500 to-cyan-500' });
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updateProject(sectionId, index, field, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.projects[index]) {
+                section.data.projects[index][field] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removeProject(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.projects.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function addPoint(sectionId) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                if (!section.data.points) section.data.points = [];
+                section.data.points.push('New point');
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function updatePoint(sectionId, index, value) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section && section.data.points) {
+                section.data.points[index] = value;
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        function removePoint(sectionId, index) {
+            const section = sections.find(s => s.id === sectionId);
+            if (section) {
+                section.data.points.splice(index, 1);
+                renderSectionsList();
+                updatePreview();
+                saveToHistory();
+            }
+        }
+
+        // ============================================
+        // GLOBAL SETTINGS
+        // ============================================
+        
+        function updateGlobal() {
+            globalSettings.title = document.getElementById('globalTitle').value;
+            globalSettings.primaryColor = document.getElementById('globalPrimaryColor').value;
+            globalSettings.bgColor = document.getElementById('globalBgColor').value;
+            globalSettings.font = document.getElementById('globalFont').value;
+            globalSettings.whatsapp = document.getElementById('globalWhatsApp').value;
+            globalSettings.email = document.getElementById('globalEmail').value;
+            globalSettings.metaDescription = document.getElementById('metaDescription').value;
+            globalSettings.favicon = document.getElementById('faviconUrl').value;
+            globalSettings.customCss = document.getElementById('customCss').value;
+            globalSettings.customJs = document.getElementById('customJs').value;
+            
+            updatePreview();
+            saveToHistory();
+        }
+
+        function updateGlobalInputs() {
+            document.getElementById('globalTitle').value = globalSettings.title;
+            document.getElementById('globalPrimaryColor').value = globalSettings.primaryColor;
+            document.getElementById('globalPrimaryColorText').value = globalSettings.primaryColor;
+            document.getElementById('globalBgColor').value = globalSettings.bgColor;
+            document.getElementById('globalBgColorText').value = globalSettings.bgColor;
+            document.getElementById('globalFont').value = globalSettings.font;
+            document.getElementById('globalWhatsApp').value = globalSettings.whatsapp;
+            document.getElementById('globalEmail').value = globalSettings.email;
+            document.getElementById('metaDescription').value = globalSettings.metaDescription;
+            document.getElementById('faviconUrl').value = globalSettings.favicon;
+            document.getElementById('customCss').value = globalSettings.customCss;
+            document.getElementById('customJs').value = globalSettings.customJs;
+        }
+
+        function syncColorPicker(pickerId, value) {
+            if (/^#[0-9A-Fa-f]{6}$/.test(value)) {
+                document.getElementById(pickerId).value = value;
+                updateGlobal();
+            }
+        }
+
+        // ============================================
+        // TEMPLATE GRID
+        // ============================================
+        
+        function renderTemplateGrid() {
+            const grid = document.getElementById('templateGrid');
+            grid.innerHTML = Object.entries(sectionTemplates).map(([key, template]) => `
+                <button class="template-item" onclick="addSection('${key}')">
+                    <div class="template-icon">${template.icon}</div>
+                    <div class="template-name">${template.name}</div>
+                    <div class="template-desc">${template.description}</div>
+                </button>
+            `).join('');
+        }
+
+        // ============================================
+        // PREVIEW GENERATION
+        // ============================================
+        
+        function updatePreview() {
+            const html = generateFullHTML();
+            const frame = document.getElementById('previewFrame');
+            const doc = frame.contentDocument || frame.contentWindow.document;
+            doc.open();
+            doc.write(html);
+            doc.close();
+        }
+
+        function generateFullHTML() {
+            const g = globalSettings;
+            const sectionsHTML = sections.map(s => generateSectionHTML(s)).join('\n');
+            
+            return `<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${g.title}</title>
+    <meta name="description" content="${g.metaDescription}">
+    ${g.favicon ? `<link rel="icon" href="${g.favicon}">` : ''}
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <link href="https://fonts.googleapis.com/css2?family=${g.font.replace(/ /g, '+')}:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: ${g.primaryColor};
+            --bg: ${g.bgColor};
+            --bg-secondary: #111113;
+            --fg: #fafafa;
+            --muted: #71717a;
+            --accent: ${g.primaryColor};
+            --card: #18181b;
+            --border: #27272a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: '${g.font}', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: var(--bg);
+            padding: 0.875rem 1.75rem;
+            border-radius: 8px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            display: inline-block;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-2px); }
+        .btn-outline {
+            background: transparent;
+            color: var(--fg);
+            padding: 0.875rem 1.75rem;
+            border-radius: 8px;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            display: inline-block;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        .btn-outline:hover { border-color: var(--accent); }
+        .text-gradient {
+            background: linear-gradient(135deg, var(--accent) 0%, #ef4444 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gradient-bg {
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+        }
+        ${g.customCss}
+    </style>
+</head>
+<body>
+    ${sectionsHTML}
+    ${g.customJs ? `<script>${g.customJs}<\/script>` : ''}
+</body>
+</html>`;
+        }
+
+        function generateSectionHTML(section) {
+            const data = section.data;
+            const g = globalSettings;
+            
+            switch (section.type) {
+                case 'hero':
+                    return `
+    <section style="min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; padding: 2rem;">
+        <div style="position: absolute; inset: 0;">
+            <div class="gradient-bg" style="background: var(--accent); top: -200px; right: -100px;"></div>
+            <div class="gradient-bg" style="background: #ef4444; bottom: -100px; left: -50px; width: 300px; height: 300px;"></div>
+        </div>
+        <div style="position: relative; z-index: 1; text-align: center; max-width: 900px; margin: 0 auto;">
+            ${data.badge ? `<p style="font-size: 0.875rem; font-weight: 500; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 1rem; text-transform: uppercase;">${data.badge}</p>` : ''}
+            <h1 style="font-size: clamp(2.5rem, 8vw, 5rem); font-weight: 700; line-height: 1.1; margin-bottom: 1.5rem;">
+                ${data.title ? data.title.replace(data.titleHighlight, `<span class="text-gradient">${data.titleHighlight}</span>`) : ''}
+            </h1>
+            ${data.description ? `<p style="font-size: 1.125rem; color: var(--muted); max-width: 600px; margin: 0 auto 2rem;">${data.description}</p>` : ''}
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                ${data.primaryBtn ? `<a href="#kontak" class="btn-primary">${data.primaryBtn}</a>` : ''}
+                ${data.secondaryBtn ? `<a href="#portofolio" class="btn-outline">${data.secondaryBtn}</a>` : ''}
+            </div>
+            ${data.stats && data.stats.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin-top: 4rem; max-width: 500px; margin-left: auto; margin-right: auto;">
+                ${data.stats.map(s => `
+                <div style="text-align: center;">
+                    <div style="font-size: 2rem; font-weight: 700; color: var(--accent);">${s.value}</div>
+                    <div style="font-size: 0.75rem; color: var(--muted);">${s.label}</div>
+                </div>
+                `).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'features':
+                    return `
+    <section id="layanan" style="padding: 6rem 2rem; position: relative;">
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 4rem;">
+                ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700;">${data.title}</h2>` : ''}
+                ${data.subtitle ? `<p style="color: var(--muted); margin-top: 0.5rem;">${data.subtitle}</p>` : ''}
+            </div>
+            ${data.features && data.features.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+                ${data.features.map(f => `
+                <div style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; transition: all 0.3s ease;">
+                    <h3 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 0.5rem;">${f.title}</h3>
+                    <p style="color: var(--muted); font-size: 0.875rem;">${f.description}</p>
+                </div>
+                `).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'pricing':
+                    return `
+    <section id="harga" style="padding: 6rem 2rem; background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.02) 50%, transparent 100%);">
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 4rem;">
+                ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700;">${data.title}</h2>` : ''}
+                ${data.subtitle ? `<p style="color: var(--muted); margin-top: 0.5rem;">${data.subtitle}</p>` : ''}
+            </div>
+            ${data.plans && data.plans.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; max-width: 1000px; margin: 0 auto;">
+                ${data.plans.map(p => `
+                <div style="background: var(--card); border: 1px solid ${p.featured ? 'var(--accent)' : 'var(--border)'}; border-radius: 12px; padding: 2rem; position: relative; ${p.featured ? 'transform: scale(1.02);' : ''}">
+                    ${p.featured ? '<div style="position: absolute; top: 1rem; right: 1rem; background: var(--accent); color: var(--bg); padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.625rem; font-weight: 700; text-transform: uppercase;">POPULER</div>' : ''}
+                    <h3 style="font-size: 1rem; color: ${p.featured ? 'var(--accent)' : 'var(--muted)'}; margin-bottom: 0.5rem;">${p.name}</h3>
+                    <div style="font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;">${p.price}<span style="font-size: 1rem; color: var(--muted);"> ${p.priceRange || ''}</span></div>
+                    <p style="color: var(--muted); font-size: 0.875rem; margin-bottom: 1.5rem;">${p.description || ''}</p>
+                    <ul style="list-style: none; margin-bottom: 1.5rem;">
+                        ${(p.features || []).map(f => `<li style="padding: 0.5rem 0; font-size: 0.875rem; display: flex; align-items: center; gap: 0.5rem;"><span style="color: var(--accent);">✓</span> ${f}</li>`).join('')}
+                    </ul>
+                    <button class="${p.featured ? 'btn-primary' : 'btn-outline'}" style="width: 100%;">Pilih Paket</button>
+                </div>
+                `).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'testimonials':
+                    return `
+    <section style="padding: 6rem 2rem;">
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 4rem;">
+                ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700;">${data.title}</h2>` : ''}
+            </div>
+            ${data.testimonials && data.testimonials.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                ${data.testimonials.map(t => `
+                <div style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2rem;">
+                    <p style="color: var(--fg); font-size: 1rem; line-height: 1.6; margin-bottom: 1.5rem;">"${t.content}"</p>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div style="width: 48px; height: 48px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--bg);">${t.avatar}</div>
+                        <div>
+                            <div style="font-weight: 600;">${t.name}</div>
+                            <div style="color: var(--muted); font-size: 0.875rem;">${t.role}</div>
+                        </div>
+                    </div>
+                </div>
+                `).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'cta':
+                    return `
+    <section id="kontak" style="padding: 6rem 2rem;">
+        <div style="max-width: 800px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, rgba(var(--accent), 0.1) 0%, var(--card) 100%); border: 1px solid var(--border); border-radius: 16px; padding: 4rem 2rem; text-align: center;">
+                ${data.title ? `<h2 style="font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; margin-bottom: 1rem;">${data.title}</h2>` : ''}
+                ${data.description ? `<p style="color: var(--muted); margin-bottom: 2rem;">${data.description}</p>` : ''}
+                ${data.buttonText ? `<a href="https://wa.me/${g.whatsapp}" target="_blank" class="btn-primary">${data.buttonText}</a>` : ''}
+            </div>
+        </div>
+    </section>`;
+
+                case 'about':
+                    return `
+    <section style="padding: 6rem 2rem;">
+        <div style="max-width: 800px; margin: 0 auto; text-align: center;">
+            ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; margin-bottom: 1.5rem;">${data.title}</h2>` : ''}
+            ${data.description ? `<p style="color: var(--muted); font-size: 1.125rem; line-height: 1.7; margin-bottom: 2rem;">${data.description}</p>` : ''}
+            ${data.points && data.points.length > 0 ? `
+            <div style="display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center;">
+                ${data.points.map(p => `<div style="background: var(--card); border: 1px solid var(--border); padding: 1rem 1.5rem; border-radius: 8px; font-size: 0.875rem;">${p}</div>`).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'faq':
+                    return `
+    <section id="faq" style="padding: 6rem 2rem;">
+        <div style="max-width: 700px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 3rem;">
+                ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700;">${data.title}</h2>` : ''}
+            </div>
+            ${data.questions && data.questions.length > 0 ? `
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                ${data.questions.map(q => `
+                <div style="background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem;">
+                    <div style="font-weight: 600; margin-bottom: 0.5rem;">${q.q}</div>
+                    <div style="color: var(--muted); font-size: 0.875rem;">${q.a}</div>
+                </div>
+                `).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'portfolio':
+                    return `
+    <section id="portofolio" style="padding: 6rem 2rem;">
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 4rem;">
+                ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700;">${data.title}</h2>` : ''}
+            </div>
+            ${data.projects && data.projects.length > 0 ? `
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+                ${data.projects.map(p => `
+                <div style="aspect-ratio: 16/10; background: linear-gradient(135deg, ${p.color.includes('emerald') ? 'rgba(16,185,129,0.2), rgba(6,182,212,0.2)' : p.color.includes('amber') ? 'rgba(245,158,11,0.2), rgba(239,68,68,0.2)' : p.color.includes('violet') ? 'rgba(139,92,246,0.2), rgba(236,72,153,0.2)' : p.color.includes('orange') ? 'rgba(249,115,22,0.2), rgba(234,179,8,0.2)' : 'rgba(59,130,246,0.2), rgba(99,102,241,0.2)'}); border: 1px solid var(--border); border-radius: 12px; position: relative; overflow: hidden;">
+                    <div style="position: absolute; bottom: 0; left: 0; right: 0; padding: 1.5rem; background: linear-gradient(transparent, rgba(0,0,0,0.8));">
+                        <div style="font-weight: 600;">${p.title}</div>
+                        <div style="color: var(--muted); font-size: 0.875rem;">${p.category}</div>
+                    </div>
+                </div>
+                `).join('')}
+            </div>
+            ` : ''}
+        </div>
+    </section>`;
+
+                case 'contact':
+                    return `
+    <section style="padding: 6rem 2rem;">
+        <div style="max-width: 600px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 3rem;">
+                ${data.title ? `<h2 style="font-size: clamp(2rem, 5vw, 3rem); font-weight: 700;">${data.title}</h2>` : ''}
+                ${data.description ? `<p style="color: var(--muted);">${data.description}</p>` : ''}
+            </div>
+            <div style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2rem;">
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <input type="text" placeholder="Nama Lengkap" style="width: 100%; padding: 0.875rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); font-size: 1rem;">
+                    <input type="email" placeholder="Email" style="width: 100%; padding: 0.875rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); font-size: 1rem;">
+                    <textarea placeholder="Pesan" rows="4" style="width: 100%; padding: 0.875rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); font-size: 1rem; resize: vertical;"></textarea>
+                    <button class="btn-primary" style="width: 100%;">Kirim Pesan</button>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: center; gap: 2rem; margin-top: 2rem;">
+                ${data.email ? `<div style="color: var(--muted); font-size: 0.875rem;">${data.email}</div>` : ''}
+                ${data.phone ? `<div style="color: var(--muted); font-size: 0.875rem;">${data.phone}</div>` : ''}
+            </div>
+        </div>
+    </section>`;
+
+                case 'footer':
+                    return `
+    <footer style="background: var(--bg-secondary); border-top: 1px solid var(--border); padding: 3rem 2rem;">
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2rem;">
+                <div>
+                    ${data.brand ? `<div style="font-size: 1.5rem; font-weight: 700; color: var(--accent); margin-bottom: 1rem;">${data.brand}</div>` : ''}
+                    ${data.description ? `<p style="color: var(--muted); max-width: 300px; font-size: 0.875rem;">${data.description}</p>` : ''}
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 2rem;">
+                    ${(data.links || []).map(l => `<a href="#" style="color: var(--muted); font-size: 0.875rem; text-decoration: none;">${l}</a>`).join('')}
+                </div>
+            </div>
+            <div style="border-top: 1px solid var(--border); margin-top: 2rem; padding-top: 2rem; text-align: center;">
+                ${data.copyright ? `<p style="color: var(--muted); font-size: 0.75rem;">${data.copyright}</p>` : ''}
+            </div>
+        </div>
+    </footer>`;
+
+                default:
+                    return '';
+            }
+        }
+
+        // ============================================
+        // DOWNLOAD FUNCTIONS
+        // ============================================
+        
+        function downloadHTML() {
+            const html = generateFullHTML();
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'exelcior-landing-page.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            toggleDownloadMenu();
+            showToast('HTML file downloaded successfully!', 'success');
+        }
+
+        function copyHTML() {
+            const html = generateFullHTML();
+            navigator.clipboard.writeText(html).then(() => {
+                toggleDownloadMenu();
+                showToast('HTML copied to clipboard!', 'success');
+            }).catch(() => {
+                showToast('Failed to copy HTML', 'error');
+            });
+        }
+
+        function downloadProject() {
+            // Download as a zip-like structure (in this case, multiple files)
+            const html = generateFullHTML();
+            const css = `/* Custom styles */\n${globalSettings.customCss}`;
+            const js = `// Custom scripts\n${globalSettings.customJs}`;
+            
+            // Create a simple text file with all content
+            const projectContent = `=== HTML FILE (index.html) ===
+ ${html}
+
+=== CUSTOM CSS ===
+ ${css}
+
+=== CUSTOM JS ===
+ ${js}
+`;
+            
+            const blob = new Blob([projectContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'exelcior-project.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            toggleDownloadMenu();
+            showToast('Project file downloaded!', 'success');
+        }
+
+        // ============================================
+        // UI HELPERS
+        // ============================================
+        
+        function togglePanel() {
+            const panel = document.getElementById('editorPanel');
+            const toggle = document.getElementById('panelToggle');
+            const container = document.getElementById('previewContainer');
+            const icon = document.getElementById('toggleIcon');
+            
+            panel.classList.toggle('collapsed');
+            toggle.classList.toggle('collapsed');
+            container.classList.toggle('expanded');
+            
+            if (panel.classList.contains('collapsed')) {
+                icon.innerHTML = '<path d="M9 18l6-6-6-6"/>';
+            } else {
+                icon.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
+            }
+        }
+
+        function setDevice(device) {
+            const frame = document.getElementById('previewFrame');
+            document.querySelectorAll('.device-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.device-btn[data-device="${device}"]`).classList.add('active');
+            
+            switch (device) {
+                case 'desktop':
+                    frame.style.width = '100%';
+                    break;
+                case 'tablet':
+                    frame.style.width = '768px';
+                    frame.style.margin = '0 auto';
+                    break;
+                case 'mobile':
+                    frame.style.width = '375px';
+                    frame.style.margin = '0 auto';
+                    break;
+            }
+        }
+
+        function previewFullscreen() {
+            const html = generateFullHTML();
+            const newWindow = window.open('', '_blank');
+            newWindow.document.write(html);
+            newWindow.document.close();
+        }
+
+        function openAddModal() {
+            document.getElementById('addModal').classList.add('open');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.remove('open');
+        }
+
+        function toggleDownloadMenu() {
+            document.getElementById('downloadMenu').classList.toggle('open');
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+            
+            toastMessage.textContent = message;
+            toast.classList.remove('success', 'error');
+            toast.classList.add(type);
+            
+            if (type === 'success') {
+                toastIcon.innerHTML = '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>';
+            } else {
+                toastIcon.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>';
+            }
+            
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // ============================================
+        // TAB SWITCHING
+        // ============================================
+        
+        document.querySelectorAll('.panel-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                const tabName = tab.dataset.tab;
+                document.getElementById('sectionsTab').style.display = tabName === 'sections' ? 'block' : 'none';
+                document.getElementById('globalTab').style.display = tabName === 'global' ? 'block' : 'none';
+                document.getElementById('settingsTab').style.display = tabName === 'settings' ? 'block' : 'none';
+            });
+        });
+
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.download-wrapper')) {
+                document.getElementById('downloadMenu').classList.remove('open');
+            }
+            if (!e.target.closest('.modal') && e.target.classList.contains('modal-overlay')) {
+                closeAddModal();
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        redoChanges();
+                    } else {
+                        undoChanges();
+                    }
+                }
+                if (e.key === 's') {
+                    e.preventDefault();
+                    downloadHTML();
+                }
+            }
+        });
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
